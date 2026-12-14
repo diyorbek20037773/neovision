@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Neo Vision — Annotator</title>
+<style>
+  :root { --bg:#0b1419; --panel:#122028; --line:#24404c; --text:#e6f0f2; --mute:#8aa3ab;
+          --bag:#ffc83d; --item:#2ae6d4; --sel:#ff4d5e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, Segoe UI, sans-serif; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .grow { flex:1; }
+  select, button { background:#183039; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--item); }
+  button.primary { background:#0f5f57; border-color:#1d8f84; }
+  main { display:grid; grid-template-columns:1fr 300px; height:calc(100vh - 53px); }
+  #stage { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  canvas { cursor:crosshair; max-width:100%; max-height:100%; }
+  aside { border-left:1px solid var(--line); background:var(--panel); padding:14px; overflow:auto; }
+  aside h2 { font-size:13px; color:var(--mute); text-transform:uppercase; letter-spacing:.06em; margin:14px 0 6px; }
+  .cls { display:flex; gap:8px; }
+  .cls button.on { outline:2px solid var(--text); }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+  kbd { background:#0b1419; border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:12px; }
+  .keys div { margin:3px 0; color:var(--mute); }
+  .stat { font-variant-numeric:tabular-nums; }
+  #raw { font-size:12px; color:var(--mute); max-height:220px; overflow:auto; }
+  .status { padding:2px 8px; border-radius:10px; font-size:12px; }
+  .status.ok { background:#0f5f57; } .status.pseudo { background:#5a4a12; } .status.skip { background:#4a1d24; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Neo Vision · Annotator</h1>
+  <select id="src"><option value="">Barcha manbalar</option></select>
+  <select id="filter">
+    <option value="all">Hammasi</option>
+    <option value="pseudo">Tekshirilmagan</option>
+    <option value="ok">Tasdiqlangan</option>
+    <option value="haslab">Belgisi borlar</option>
+  </select>
+  <span class="grow"></span>
+  <span class="stat" id="pos"></span>
+  <span class="status" id="status"></span>
+</header>
+<main>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <aside>
+    <h2>Sinf (yangi ramka uchun)</h2>
+    <div class="cls">
+      <button data-c="0"><span class="sw" style="background:var(--bag)"></span>1 · Sumka</button>
+      <button data-c="1"><span class="sw" style="background:var(--item)"></span>2 · Qo'ldagi tovar</button>
+    </div>
+    <h2>Amallar</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="okBtn">Tasdiqlash va keyingi</button>
+      <button id="skipBtn">Yaroqsiz</button>
+    </div>
+    <h2>Tugmalar</h2>
+    <div class="keys">
+      <div><kbd>Sichqoncha</kbd> sudrab yangi ramka chizish</div>
+      <div><kbd>Klik</kbd> ramkani tanlash</div>
+      <div><kbd>1</kbd>/<kbd>2</kbd> tanlangan ramka sinfini o'zgartirish</div>
+      <div><kbd>Del</kbd> yoki <kbd>X</kbd> tanlangan ramkani o'chirish</div>
+      <div><kbd>Enter</kbd> yoki <kbd>A</kbd> tasdiqlash va keyingi</div>
+      <div><kbd>S</kbd> yaroqsiz deb belgilash</div>
+      <div><kbd>←</kbd>/<kbd>→</kbd> oldingi / keyingi (saqlamasdan)</div>
+      <div><kbd>C</kbd> barcha ramkalarni o'chirish</div>
+    </div>
+    <h2>O'qituvchi model topgani</h2>
+    <div id="raw"></div>
+    <h2>Jami</h2>
+    <div id="totals" class="stat"></div>
+  </aside>
+</main>
+<script>
+const COL = ['#ffc83d', '#2ae6d4'], NAMES = ['bag', 'held_item'];
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let list = [], view = [], idx = 0, cur = null, img = new Image(), boxes = [], sel = -1, newCls = 1, drag = null, dirty = false;
+
+async function loadList() {
+  list = await (await fetch('/api/list')).json();
+  const srcs = [...new Set(list.map(i => i.key.split('/')[0]))];
+  const s = document.getElementById('src');
+  if (s.options.length === 1) srcs.forEach(x => s.add(new Option(x, x)));
+  applyFilter();
+}
+function applyFilter() {
+  const s = document.getElementById('src').value, f = document.getElementById('filter').value;
+  view = list.filter(i => (!s || i.key.startsWith(s + '/')) &&
+    (f === 'all' || (f === 'haslab' ? i.n > 0 : i.status === f)));
+  idx = Math.min(idx, Math.max(0, view.length - 1));
+  const ok = list.filter(i => i.status === 'ok').length;
+  document.getElementById('totals').textContent = `${list.length} kadr · ${ok} tasdiqlangan · ${view.length} filtrda`;
+  open_();
+}
+async function open_() {
+  if (!view.length) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
+  cur = await (await fetch('/api/item/' + encodeURIComponent(view[idx].key))).json();
+  boxes = cur.boxes.map(b => ({...b})); sel = -1; dirty = false;
+  img = new Image();
+  img.onload = () => { cv.width = img.width; cv.height = img.height; draw(); };
+  img.src = '/img/' + encodeURIComponent(view[idx].key).replace('%2F', '/');
+  document.getElementById('pos').textContent = `${idx + 1} / ${view.length} · ${cur.key}`;
+  const st = document.getElementById('status'); st.textContent = cur.status; st.className = 'status ' + cur.status;
+  const raw = (cur.meta.teacher_raw || []).sort((a, b) => b.conf - a.conf).slice(0, 25);
+  document.getElementById('raw').innerHTML = raw.map(r => `${r.name} <b>${r.conf}</b> <i>${r.where}</i>`).join('<br>') || '—';
+}
+function draw() {
+  ctx.drawImage(img, 0, 0);
+  const W = cv.width, H = cv.height, lw = Math.max(2, W / 400);
+  (cur.meta.persons || []).forEach(p => (p.wrists || []).forEach(([x, y]) => {
+    ctx.beginPath(); ctx.arc(x, y, lw * 2.5, 0, 7); ctx.fillStyle = '#ff4d5e'; ctx.fill();
+  }));
+  boxes.forEach((b, i) => {
+    const x = (b.x - b.w / 2) * W, y = (b.y - b.h / 2) * H;
+    ctx.lineWidth = i === sel ? lw * 2 : lw;
+    ctx.strokeStyle = i === sel ? '#ff4d5e' : COL[b.cls];
+    if (cur.status === 'pseudo' && !dirty) ctx.setLineDash([lw * 4, lw * 3]); else ctx.setLineDash([]);
+    ctx.strokeRect(x, y, b.w * W, b.h * H);
+    ctx.setLineDash([]);
+    ctx.font = `${Math.max(12, W / 70)}px system-ui`; ctx.fillStyle = COL[b.cls];
+    ctx.fillText(NAMES[b.cls], x + 2, Math.max(12, y - 4));
+  });
+  if (drag && drag.mode === 'new') {
+    ctx.strokeStyle = COL[newCls]; ctx.lineWidth = lw;
+    ctx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0);
+  }
+}
+function pt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+cv.addEventListener('mousedown', e => { const [x, y] = pt(e); drag = {mode: 'new', x0: x, y0: y, x1: x, y1: y}; });
+cv.addEventListener('mousemove', e => { if (!drag) return; const [x, y] = pt(e); drag.x1 = x; drag.y1 = y; draw(); });
+cv.addEventListener('mouseup', e => {
+  if (!drag) return; const W = cv.width, H = cv.height;
+  const x0 = Math.min(drag.x0, drag.x1), x1 = Math.max(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1), y1 = Math.max(drag.y0, drag.y1);
+  if (x1 - x0 > 6 && y1 - y0 > 6) {
+    boxes.push({cls: newCls, x: (x0 + x1) / 2 / W, y: (y0 + y1) / 2 / H, w: (x1 - x0) / W, h: (y1 - y0) / H});
+    sel = boxes.length - 1; dirty = true;
+  } else {
+    sel = -1; let best = 1e9;
+    boxes.forEach((b, i) => { const bx0 = (b.x - b.w / 2) * W, by0 = (b.y - b.h / 2) * H, a = b.w * b.h;
+      if (x0 >= bx0 && x0 <= bx0 + b.w * W && y0 >= by0 && y0 <= by0 + b.h * H && a < best) { best = a; sel = i; } });
+  }
+  drag = null; draw();
+});
+async function save(status) {
+  await fetch('/api/item/' + encodeURIComponent(cur.key), {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({boxes, status})});
+  const it = list.find(i => i.key === cur.key); it.status = status; it.n = boxes.length;
+  if (document.getElementById('filter').value === 'pseudo') { view.splice(idx, 1); idx = Math.min(idx, view.length - 1); }
+  else idx = Math.min(idx + 1, view.length - 1);
+  applyFilter();
+}
+function setCls(c) { newCls = c; document.querySelectorAll('.cls button').forEach(b => b.classList.toggle('on', +b.dataset.c === c)); }
+document.querySelectorAll('.cls button').forEach(b => b.onclick = () => { const c = +b.dataset.c; if (sel >= 0) { boxes[sel].cls = c; dirty = true; } setCls(c); draw(); });
+document.getElementById('okBtn').onclick = () => save('ok');
+document.getElementById('skipBtn').onclick = () => save('skip');
+document.getElementById('src').onchange = () => { idx = 0; applyFilter(); };
+document.getElementById('filter').onchange = () => { idx = 0; applyFilter(); };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (k === '1' || k === '2') { const c = +k - 1; if (sel >= 0) { boxes[sel].cls = c; dirty = true; } setCls(c); draw(); }
+  else if ((k === 'delete' || k === 'x' || k === 'backspace') && sel >= 0) { boxes.splice(sel, 1); sel = -1; dirty = true; draw(); }
+  else if (k === 'enter' || k === 'a') save('ok');
+  else if (k === 's') save('skip');
+  else if (k === 'c') { boxes = []; sel = -1; dirty = true; draw(); }
+  else if (k === 'arrowright') { idx = Math.min(idx + 1, view.length - 1); open_(); }
+  else if (k === 'arrowleft') { idx = Math.max(idx - 1, 0); open_(); }
+  else return;
+  e.preventDefault();
+});
+setCls(1); loadList();
+</script>
+</body>
+</html>

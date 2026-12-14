@@ -1,0 +1,49 @@
+{
+  "_izoh": "zones_retail_cctv.json ning issiq zona varianti (3-bosqich sinovi, 2026-12-12). right_wall eshik yonida = Havasdagi 'kirish yonidagi vitrina' analogi; counter_display kassa oldida. Bu video Havas emas, oddiy xaridorlar (o'g'irlik yo'q) — soxta alertni o'lchash uchun ishlatiladi. Alert faqat: issiq zonadan olish + kassaga kirmay eshikka yetish (+ yashirish belgisi bo'lsa HIGH).",
+  "normalized": false,
+  "zones": [
+    {"name": "right_wall", "type": "shelf", "hot": true, "group": "vitrina", "polygon": [[860, 0], [1270, 0], [1270, 230], [1140, 460], [960, 385], [850, 300]]},
+    {"name": "islands", "type": "shelf", "polygon": [[390, 150], [780, 185], [850, 300], [800, 420], [720, 480], [560, 400], [470, 330], [390, 250]]},
+    {"name": "back_aisle", "type": "shelf", "polygon": [[370, 0], [860, 0], [860, 140], [700, 175], [560, 145], [370, 135]]},
+    {"name": "fruit_stand", "type": "shelf", "polygon": [[425, 365], [645, 360], [660, 640], [470, 650]]},
+    {"name": "counter_display", "type": "shelf", "hot": true, "group": "vitrina", "polygon": [[205, 290], [330, 350], [355, 505], [265, 545], [210, 400]]},
+    {"name": "floor_right", "type": "browse", "polygon": [[790, 430], [860, 310], [960, 390], [1130, 465], [950, 460], [800, 520]]},
+    {"name": "cashier", "type": "staff", "polygon": [[0, 130], [185, 110], [205, 290], [170, 545], [0, 600]]},
+    {"name": "checkout", "type": "checkout", "polygon": [[190, 60], [370, 60], [410, 260], [390, 410], [270, 410], [220, 280], [190, 200]]},
+    {"name": "door", "type": "exit", "polygon": [[700, 720], [700, 560], [950, 460], [1130, 470], [1150, 720]]}
+  ],
+  "params": {
+    "kp_conf": 0.4,
+    "reach_min_frames": 2,
+    "reach_reset_frames": 4,
+    "reach_wrist_above_hip_ratio": 0.15,
+    "reach_min_arm_extension": 0.5,
+    "hand_to_body_window_s": 3.0,
+    "hand_to_body_dist_ratio": 0.35,
+    "hand_to_body_min_frames": 2,
+    "hand_to_body_cooldown_s": 5.0,
+    "dwell_threshold_s": 20.0,
+    "checkout_min_frames": 5,
+    "min_track_age_for_exit_s": 5.0,
+    "track_lost_timeout_s": 3.0,
+    "staff_min_frames": 20,
+    "risk_alert_threshold": 5.0,
+    "alert_requires_hot_exit": true,
+    "_ball_izoh": "Yashirishsiz maksimal: reach 0.25 + hot 1.0 + exit 1.0 + hot_exit 2.0 + dwell 0.5 = 4.75 < 5 -> MED (operator ko'radi). Yashirish (+1.5) bilan >= 5 -> HIGH alert (kassirga).",
+    "risk_weights": {
+      "shelf_reach": 0.25,
+      "shelf_reach_cap": 0.25,
+      "hot_shelf_reach": 1.0,
+      "hot_shelf_reach_cap": 1.0,
+      "hand_to_body_after_reach": 1.5,
+      "hand_to_body_cap": 1.5,
+      "hand_to_bag_after_reach": 1.5,
+      "hand_to_bag_cap": 1.5,
+      "long_dwell": 0.5,
+      "near_exit_without_checkout": 1.0,
+      "near_exit_without_checkout_after_conceal": 0.0,
+      "hot_take_exit_without_checkout": 2.0,
+      "checkout_visit": -3.0
+    }
+  }
+}

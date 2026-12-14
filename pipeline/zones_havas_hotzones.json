@@ -1,0 +1,51 @@
+{
+  "_izoh": "SHABLON (2026-12-12). Havas filiali uchun issiq zonalar: kirish yonidagi vitrina (Nutella, shokolad), sariyog' xolodilnigi, kassa va chiqish. Poligonlar HALI HAQIQIY EMAS — Daniyor kameralar skrinshotini bergach, har kamera uchun alohida fayl qilib qayta chiziladi (poc/DANIYOR-SOROV.md). Koordinatalar normallashtirilgan (0..1). Taxmin: vitrina va eshik bitta kamerada ko'rinadi; xolodilnik alohida kamerada.",
+  "normalized": true,
+  "cameras": {
+    "cam_entrance": "kirish + vitrina + chiqish eshigi (asosiy kamera)",
+    "cam_fridge": "sariyog' xolodilnigi (alohida kamera, eshik ko'rinmasligi mumkin -> HOT_ZONE_TAKE + PREALERT, chiqish kirish kamerasida ReID orqali bog'lanadi)",
+    "cam_checkout": "kassa (xaridor tomoni) + kassir"
+  },
+  "zones": [
+    {"name": "vitrina_kirish", "type": "shelf", "hot": true, "group": "vitrina", "camera": "cam_entrance", "polygon": [[0.05, 0.10], [0.35, 0.10], [0.35, 0.55], [0.05, 0.55]]},
+    {"name": "vitrina_oldi", "type": "browse", "camera": "cam_entrance", "polygon": [[0.05, 0.55], [0.40, 0.55], [0.40, 0.80], [0.05, 0.80]]},
+    {"name": "chiqish_eshigi", "type": "exit", "camera": "cam_entrance", "polygon": [[0.60, 0.65], [0.95, 0.65], [0.95, 1.00], [0.60, 1.00]]},
+    {"name": "xolodilnik_sariyog", "type": "shelf", "hot": true, "group": "xolodilnik", "camera": "cam_fridge", "polygon": [[0.20, 0.05], [0.80, 0.05], [0.80, 0.60], [0.20, 0.60]]},
+    {"name": "kassa_xaridor", "type": "checkout", "camera": "cam_checkout", "polygon": [[0.40, 0.40], [0.80, 0.40], [0.80, 0.90], [0.40, 0.90]]},
+    {"name": "kassir", "type": "staff", "camera": "cam_checkout", "polygon": [[0.00, 0.20], [0.35, 0.20], [0.35, 0.90], [0.00, 0.90]]}
+  ],
+  "params": {
+    "kp_conf": 0.4,
+    "reach_min_frames": 2,
+    "reach_reset_frames": 4,
+    "reach_wrist_above_hip_ratio": 0.15,
+    "reach_min_arm_extension": 0.5,
+    "hand_to_body_window_s": 3.0,
+    "hand_to_body_dist_ratio": 0.35,
+    "hand_to_body_min_frames": 2,
+    "hand_to_body_cooldown_s": 5.0,
+    "dwell_threshold_s": 20.0,
+    "checkout_min_frames": 5,
+    "min_track_age_for_exit_s": 3.0,
+    "track_lost_timeout_s": 3.0,
+    "staff_min_frames": 20,
+    "risk_alert_threshold": 5.0,
+    "alert_requires_hot_exit": true,
+    "_ball_izoh": "Yashirishsiz maksimal 4.75 (MED, operator ko'radi). Yashirish (tanaga yoki sumkaga, +1.5) bilan >= 5 -> HIGH alert kassirga. min_track_age_for_exit_s 3 s: vitrina eshikka yaqin, olishdan chiqishgacha vaqt qisqa (Taxmin, o'lchanmagan).",
+    "risk_weights": {
+      "shelf_reach": 0.25,
+      "shelf_reach_cap": 0.25,
+      "hot_shelf_reach": 1.0,
+      "hot_shelf_reach_cap": 1.0,
+      "hand_to_body_after_reach": 1.5,
+      "hand_to_body_cap": 1.5,
+      "hand_to_bag_after_reach": 1.5,
+      "hand_to_bag_cap": 1.5,
+      "long_dwell": 0.5,
+      "near_exit_without_checkout": 1.0,
+      "near_exit_without_checkout_after_conceal": 0.0,
+      "hot_take_exit_without_checkout": 2.0,
+      "checkout_visit": -3.0
+    }
+  }
+}

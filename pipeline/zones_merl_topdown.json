@@ -1,0 +1,28 @@
+{
+  "_izoh": "MERL Shopping Dataset (920x680, tepadan qaragan kamera) uchun QO'LDA belgilangan zonalar. Kassa va chiqish yo'q (laboratoriya javoni). Faqat 'javonga qo'l' hodisasini ground truth bilan solishtirish uchun.",
+  "normalized": false,
+  "zones": [
+    {"name": "shelf", "type": "shelf", "polygon": [[195, 30], [905, 30], [905, 320], [540, 322], [200, 230]]},
+    {"name": "floor", "type": "browse", "polygon": [[180, 325], [905, 325], [905, 680], [180, 680]]}
+  ],
+  "params": {
+    "kp_conf": 0.3,
+    "reach_min_arm_extension": 0.0,
+    "hand_to_body_window_s": 3.0,
+    "hand_to_body_dist_ratio": 0.35,
+    "hand_to_body_min_frames": 2,
+    "hand_to_body_cooldown_s": 2.0,
+    "dwell_threshold_s": 60.0,
+    "checkout_min_frames": 5,
+    "min_track_age_for_exit_s": 5.0,
+    "track_lost_timeout_s": 3.0,
+    "risk_alert_threshold": 5.0,
+    "risk_weights": {
+      "shelf_reach": 0.5,
+      "hand_to_body_after_reach": 3.0,
+      "long_dwell": 1.0,
+      "exit_without_checkout": 4.0,
+      "checkout_visit": -2.0
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "_izoh": "Wikimedia Commons 'HD CCTV Camera video ... retail store' videosi (1270x720) uchun QO'LDA belgilangan zonalar (piksel). shelf = bilak tekshiriladigan javon yuzasi; browse = javon oldidagi pol (dwell); checkout = kassa oldi (xaridor tomoni); staff = kassir turadigan joy; exit = eshik oldidagi gilam.",
+  "normalized": false,
+  "zones": [
+    {"name": "right_wall", "type": "shelf", "polygon": [[860, 0], [1270, 0], [1270, 230], [1140, 460], [960, 385], [850, 300]]},
+    {"name": "islands", "type": "shelf", "polygon": [[390, 150], [780, 185], [850, 300], [800, 420], [720, 480], [560, 400], [470, 330], [390, 250]]},
+    {"name": "back_aisle", "type": "shelf", "polygon": [[370, 0], [860, 0], [860, 140], [700, 175], [560, 145], [370, 135]]},
+    {"name": "fruit_stand", "type": "shelf", "polygon": [[425, 365], [645, 360], [660, 640], [470, 650]]},
+    {"name": "counter_display", "type": "shelf", "polygon": [[205, 290], [330, 350], [355, 505], [265, 545], [210, 400]]},
+    {"name": "floor_right", "type": "browse", "polygon": [[790, 430], [860, 310], [960, 390], [1130, 465], [950, 460], [800, 520]]},
+    {"name": "cashier", "type": "staff", "polygon": [[0, 130], [185, 110], [205, 290], [170, 545], [0, 600]]},
+    {"name": "checkout", "type": "checkout", "polygon": [[190, 60], [370, 60], [410, 260], [390, 410], [270, 410], [220, 280], [190, 200]]},
+    {"name": "door", "type": "exit", "polygon": [[700, 720], [700, 560], [950, 460], [1130, 470], [1150, 720]]}
+  ],
+  "params": {
+    "kp_conf": 0.4,
+    "reach_min_frames": 2,
+    "reach_reset_frames": 4,
+    "reach_wrist_above_hip_ratio": 0.15,
+    "reach_min_arm_extension": 0.5,
+    "hand_to_body_window_s": 3.0,
+    "hand_to_body_dist_ratio": 0.35,
+    "hand_to_body_min_frames": 2,
+    "hand_to_body_cooldown_s": 5.0,
+    "dwell_threshold_s": 20.0,
+    "checkout_min_frames": 5,
+    "min_track_age_for_exit_s": 5.0,
+    "track_lost_timeout_s": 3.0,
+    "staff_min_frames": 20,
+    "risk_alert_threshold": 5.0,
+    "risk_weights": {
+      "shelf_reach": 0.25,
+      "shelf_reach_cap": 1.0,
+      "hand_to_body_after_reach": 2.5,
+      "hand_to_body_cap": 5.0,
+      "long_dwell": 1.0,
+      "near_exit_without_checkout": 1.5,
+      "near_exit_without_checkout_after_conceal": 2.5,
+      "checkout_visit": -2.0
+    }
+  }
+}
