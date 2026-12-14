@@ -78,6 +78,8 @@ class TrackState:
         self.reach_end_t = {L_WR: None, R_WR: None}  # bilak javondan chiqqan vaqt
         self.body_frames = {L_WR: 0, R_WR: 0}
         self.bag_frames = {L_WR: 0, R_WR: 0}
+        self.reach_begin_t = {L_WR: None, R_WR: None}  # bilak javonga kirgan vaqt
+        self.bag_seen_t = []  # o'z sumkasi bilaksiz (qo'lda emas) ko'ringan vaqtlar — --bag-prior-frames uchun
         self.reach_count = 0
         self.last_h2b_t = -1e9
         self.h2b_count = 0
@@ -172,6 +174,10 @@ def main():
                     help="bag-model faqat kerak bo'lganda: bilak javonda / javondan chiqqanidan keyingi oynada / "
                          "tovar yo'qolishi tekshirilayotganda (+ har --bag-every-s da bir marta). GPU tejaydi.")
     ap.add_argument("--bag-every-s", type=float, default=1.0)
+    ap.add_argument("--bag-prior-frames", type=int, default=0,
+                    help="HAND_TO_BAG uchun: qo'l javondan chiqishidan oldingi --bag-prior-s ichida sumka odamda kamida "
+                         "(bilak javonga KIRISHIDAN oldin) shuncha kadr qo'lda emas holda ko'ringan bo'lsin (qo'ldagi paketli tovar 'sumka' bo'lmasin). 0 = o'chiq")
+    ap.add_argument("--bag-prior-s", type=float, default=4.0)
     ap.add_argument("--item-max-frac", type=float, default=0.15,
                     help="tovar qutisi odam qutisining shu ulushidan katta bo'lsa — tovar emas")
     a = ap.parse_args()
@@ -458,6 +464,7 @@ def main():
                         st.out_cnt[wr] = 0
                         if st.reaching[wr] is None and st.in_cnt[wr] >= reach_min_frames:
                             st.reaching[wr] = shelf_now
+                            st.reach_begin_t[wr] = t
                             st.last_reach_zone[wr] = shelf_now
                             st.reach_count += 1
                             if not st.is_staff and st.r_reach < cap_reach:
@@ -508,11 +515,32 @@ def main():
                                 st.item_gone_count += 1
                                 emit(t, st, "ITEM_GONE_AFTER_CONCEAL", "L" if wr == L_WR else "R")
 
+                # ---------- sumka odamda (qo'lda emas) ko'rinyaptimi: --bag-prior-frames uchun tarix
+                if a.bag_prior_frames and bags and not st.is_staff:
+                    wl = [kp[w] for w in (L_WR, R_WR) if kc[w] >= kp_conf]
+                    for bx1, by1, bx2, by2 in bags:
+                        cx, cy = (bx1 + bx2) / 2, (by1 + by2) / 2
+                        if not (box[0] <= cx <= box[2] and box[1] <= cy <= box[3]):
+                            continue
+                        px, py = 0.25 * (bx2 - bx1), 0.25 * (by2 - by1)  # qo'ldagi narsa sumka emas
+                        if any(bx1 - px <= wx <= bx2 + px and by1 - py <= wy <= by2 + py for wx, wy in wl):
+                            continue
+                        if any(z["type"] == "shelf" and point_in_poly((cx, cy), z["poly"]) for z in zones):
+                            continue
+                        st.bag_seen_t.append(t)
+                        break
+                    st.bag_seen_t = [x for x in st.bag_seen_t if t - x <= a.bag_prior_s + h2b_window + 10.0]
+
                 # ---------- qo'l sumkaga: o'sha bilak, javondan chiqqanidan keyin window ichida, o'z sumkasi qutisida
                 if bags and not st.is_staff:
                     for wr in (L_WR, R_WR):
                         rt = st.reach_end_t[wr]
                         if rt is None or (t - rt) > h2b_window or kc[wr] < kp_conf or st.in_cnt[wr] > 0:
+                            st.bag_frames[wr] = 0
+                            continue
+                        rb0 = st.reach_begin_t[wr] if st.reach_begin_t[wr] is not None else rt
+                        n_prior = sum(rb0 - a.bag_prior_s <= x <= rb0 for x in st.bag_seen_t)
+                        if a.bag_prior_frames and n_prior < a.bag_prior_frames:
                             st.bag_frames[wr] = 0
                             continue
                         if wrist_in_own_bag(kp[wr], box, bags):
@@ -525,7 +553,8 @@ def main():
                                     st.r_bag = min(cap_bag, st.r_bag + w_bag)
                                     st.risk_reasons.append(f"hand_to_bag_after_reach(+{w_bag})")
                                 emit(t, st, "HAND_TO_BAG_AFTER_REACH",
-                                     f'{"L" if wr == L_WR else "R"} {t - rt:.1f}s ({st.last_reach_zone[wr]})')
+                                     f'{"L" if wr == L_WR else "R"} {t - rt:.1f}s ({st.last_reach_zone[wr]})'
+                                     + (f' prior={n_prior} reach_begin={rb0:.1f}' if a.bag_prior_frames else ''))
                                 on_conceal(t, st, wr)
                                 maybe_alert(t, st)
                         else:
