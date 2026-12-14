@@ -1,0 +1,63 @@
+{
+ "_izoh": "MNNIT (ofis, sahnalashtirilgan) asosiy kamera burchagi uchun tovar stoli zonasi, normallashtirilgan. Faqat ommaviy sinov uchun.",
+ "normalized": true,
+ "zones": [
+  {
+   "name": "product_table",
+   "type": "shelf",
+   "polygon": [
+    [
+     0.49,
+     0.46
+    ],
+    [
+     0.8,
+     0.46
+    ],
+    [
+     0.82,
+     0.84
+    ],
+    [
+     0.49,
+     0.84
+    ]
+   ],
+   "hot": true
+  }
+ ],
+ "params": {
+  "kp_conf": 0.4,
+  "reach_min_frames": 2,
+  "reach_reset_frames": 4,
+  "reach_wrist_above_hip_ratio": 0.15,
+  "reach_min_arm_extension": 0.5,
+  "hand_to_body_window_s": 3.0,
+  "hand_to_body_dist_ratio": 0.35,
+  "hand_to_body_min_frames": 2,
+  "hand_to_body_cooldown_s": 5.0,
+  "dwell_threshold_s": 20.0,
+  "checkout_min_frames": 5,
+  "min_track_age_for_exit_s": 3.0,
+  "track_lost_timeout_s": 3.0,
+  "staff_min_frames": 20,
+  "risk_alert_threshold": 5.0,
+  "alert_requires_hot_exit": true,
+  "_ball_izoh": "Yashirishsiz maksimal 4.75 (MED, operator ko'radi). Yashirish (tanaga yoki sumkaga, +1.5) bilan >= 5 -> HIGH alert kassirga. min_track_age_for_exit_s 3 s: vitrina eshikka yaqin, olishdan chiqishgacha vaqt qisqa (Taxmin, o'lchanmagan).",
+  "risk_weights": {
+   "shelf_reach": 0.25,
+   "shelf_reach_cap": 0.25,
+   "hot_shelf_reach": 1.0,
+   "hot_shelf_reach_cap": 1.0,
+   "hand_to_body_after_reach": 1.5,
+   "hand_to_body_cap": 1.5,
+   "hand_to_bag_after_reach": 1.5,
+   "hand_to_bag_cap": 1.5,
+   "long_dwell": 0.5,
+   "near_exit_without_checkout": 1.0,
+   "near_exit_without_checkout_after_conceal": 0.0,
+   "hot_take_exit_without_checkout": 2.0,
+   "checkout_visit": -3.0
+  }
+ }
+}
