@@ -10,6 +10,7 @@
 !pipeline/tools/*.py
 !pipeline/tools/*.ps1
 !train/*.py
+!train/experiments/*.py
 !train/*.sh
 !train/README.md
 !train/annotator/*.py
