@@ -178,6 +178,10 @@ def main():
                     help="HAND_TO_BAG uchun: qo'l javondan chiqishidan oldingi --bag-prior-s ichida sumka odamda kamida "
                          "(bilak javonga KIRISHIDAN oldin) shuncha kadr qo'lda emas holda ko'ringan bo'lsin (qo'ldagi paketli tovar 'sumka' bo'lmasin). 0 = o'chiq")
     ap.add_argument("--bag-prior-s", type=float, default=4.0)
+    ap.add_argument("--dump-frames", default="",
+                    help="har kadr: odam (id, quti, skelet), sumka va tovar qutilari -> jsonl (o'qitish uchun)")
+    ap.add_argument("--h2b-zone-margin", type=float, default=0.0,
+                    help="HAND_TO_BAG: bilak javon zonasidan kamida shu masofada bo'lsin (odam bo'yi ulushi). 0 = o'chiq")
     ap.add_argument("--item-max-frac", type=float, default=0.15,
                     help="tovar qutisi odam qutisining shu ulushidan katta bo'lsa — tovar emas")
     a = ap.parse_args()
@@ -306,6 +310,12 @@ def main():
         else:
             emit(t_last, st, "TRACK_END", why)
 
+    dump_f = None
+    if a.dump_frames:
+        dump_f = open(a.dump_frames, "w", encoding="utf-8")
+        dump_f.write(json.dumps({"header": True, "W": W, "H": H, "fps": src_fps,
+                                 "zones": [{"name": z["name"], "type": z["type"], "poly": z["poly"].tolist()} for z in zones],
+                                 "bag_cls": sorted(int(c) for c in bag_set), "item_cls": sorted(int(c) for c in item_set)}) + "\n")
     while True:
         ok, frame = cap.read()
         if not ok:
@@ -321,6 +331,7 @@ def main():
                         verbose=False, classes=[0])[0]
         infer_ms.append(sum(r.speed.values()))
         bags, items = [], []
+        dump_bi = []
         run_bag = bag_model is not None
         if run_bag and a.bag_trigger:
             busy = any(not st.is_staff and (st.in_cnt[w] > 0 or st.reaching[w] is not None
@@ -338,6 +349,8 @@ def main():
             if rb.boxes is not None:
                 for bb, cc, ss in zip(rb.boxes.xyxy.cpu().numpy().tolist(), rb.boxes.cls.cpu().numpy().astype(int),
                                       rb.boxes.conf.cpu().numpy()):
+                    if dump_f is not None and ss >= min(a.bag_conf, a.item_conf):
+                        dump_bi.append([round(x, 1) for x in bb] + [int(cc), round(float(ss), 3)])
                     if cc in bag_set and ss >= a.bag_conf:
                         bags.append(bb)
                     elif cc in item_set and ss >= a.item_conf:
@@ -364,6 +377,17 @@ def main():
                 cv2.rectangle(vis, (int(bx1), int(by1)), (int(bx2), int(by2)), (212, 230, 42), 1)
                 cv2.putText(vis, "item", (int(bx1), int(by1) - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (212, 230, 42), 1)
 
+        if dump_f is not None:
+            dp = []
+            if r.boxes.id is not None and r.keypoints is not None:
+                _kc = r.keypoints.conf.cpu().numpy() if r.keypoints.conf is not None else None
+                for _i, (_tid, _b, _k) in enumerate(zip(r.boxes.id.int().cpu().tolist(), r.boxes.xyxy.cpu().numpy(),
+                                                        r.keypoints.xy.cpu().numpy())):
+                    dp.append({"id": _tid, "box": [round(float(x), 1) for x in _b],
+                               "kp": [[round(float(x), 1), round(float(y), 1),
+                                       round(float(_kc[_i][j]) if _kc is not None else 1.0, 3)]
+                                      for j, (x, y) in enumerate(_k)]})
+            dump_f.write(json.dumps({"t": round(t, 3), "bag_run": bool(run_bag), "p": dp, "o": dump_bi}) + "\n")
         if r.boxes.id is not None and r.keypoints is not None:
             ids = r.boxes.id.int().cpu().tolist()
             boxes = r.boxes.xyxy.cpu().numpy()
@@ -543,7 +567,13 @@ def main():
                         if a.bag_prior_frames and n_prior < a.bag_prior_frames:
                             st.bag_frames[wr] = 0
                             continue
-                        if wrist_in_own_bag(kp[wr], box, bags):
+                        far = True
+                        if a.h2b_zone_margin > 0:
+                            mpx = a.h2b_zone_margin * (box[3] - box[1])
+                            wpt = (float(kp[wr][0]), float(kp[wr][1]))
+                            far = all(cv2.pointPolygonTest(z["poly"], wpt, True) < -mpx
+                                      for z in zones if z["type"] == "shelf")
+                        if far and wrist_in_own_bag(kp[wr], box, bags):
                             st.bag_frames[wr] += 1
                             if st.bag_frames[wr] >= h2b_min_frames and t - st.last_h2b_t >= h2b_cooldown:
                                 st.last_h2b_t = t
@@ -630,6 +660,8 @@ def main():
         if not st.finalized:
             finalize(st, st.last_t, "video_end")
     cap.release()
+    if dump_f is not None:
+        dump_f.close()
     wall = time.perf_counter() - t_start
 
     final_mp4 = None

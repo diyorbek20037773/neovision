@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--align", action="store_true",
                     help="zonani har videoga moslash (zone_align.py: 3 ta mos yozuv kadri, ORB+RANSAC); --thr o'rniga inlier >= --min-inliers")
     ap.add_argument("--min-inliers", type=int, default=22)
+    ap.add_argument("--dump", action="store_true", help="har videoga <out>/<name>/frames.jsonl (havas_pipeline --dump-frames)")
     ap.add_argument("rest", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     extra = [x for x in a.rest if x != "--"]
@@ -57,6 +58,9 @@ def main():
             if not (od / "events.csv").exists():
                 cmd = [sys.executable, "pipeline/havas_pipeline.py", "--video", v, "--config", cfg_path,
                        "--model", "models/yolo26s-pose.pt", "--out-dir", str(od), "--no-video"] + extra
+                if a.dump:
+                    od.mkdir(parents=True, exist_ok=True)
+                    cmd += ["--dump-frames", str(od / "frames.jsonl")]
                 subprocess.run(cmd, stdout=open(out / f"{name}.log", "w"), stderr=subprocess.STDOUT)
             ev = list(csv.DictReader(open(od / "events.csv"))) if (od / "events.csv").exists() else []
             for e in EVENTS:
