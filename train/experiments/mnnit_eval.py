@@ -8,6 +8,8 @@ import argparse, csv, glob, json, subprocess, sys
 from pathlib import Path
 import cv2, numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent))
+
 D = "downloads/hf_tcc_shoplifting/Shoplifting - MNNIT"
 REF = f"{D}/Shoplifting/Shoplifting (13).mp4"
 EVENTS = ["SHELF_REACH", "HOT_ZONE_TAKE", "HAND_TO_BODY_AFTER_REACH", "HAND_TO_BAG_AFTER_REACH",
@@ -26,6 +28,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--thr", type=float, default=0.6)
+    ap.add_argument("--align", action="store_true",
+                    help="zonani har videoga moslash (zone_align.py: 3 ta mos yozuv kadri, ORB+RANSAC); --thr o'rniga inlier >= --min-inliers")
+    ap.add_argument("--min-inliers", type=int, default=22)
     ap.add_argument("rest", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     extra = [x for x in a.rest if x != "--"]
@@ -38,10 +43,19 @@ def main():
         sim = float(np.mean(thumb(v) * ref))
         name = cls[0] + Path(v).stem.split("(")[1].rstrip(")")
         row = dict(video=name, cls=cls, sim=round(sim, 2), used=sim >= a.thr)
+        cfg_path = "pipeline/zones_mnnit_table.json"
+        if a.align:
+            from zone_align import best_zone
+            q, ri, n = best_zone(v, min_inliers=a.min_inliers)
+            row.update(ref="ABC"[ri] if ri >= 0 else "-", inliers=n, used=q is not None)
+            if q is not None:
+                cfg = json.load(open(cfg_path)); cfg["zones"][0]["polygon"] = [[round(x, 4), round(y, 4)] for x, y in q]
+                cfg["_izoh"] = f"zone_align.py: mos yozuv {'ABC'[ri]}, inlier {n}"
+                cfg_path = str(out / f"{name}_zones.json"); json.dump(cfg, open(cfg_path, "w"), indent=1)
         if row["used"]:
             od = out / name
             if not (od / "events.csv").exists():
-                cmd = [sys.executable, "pipeline/havas_pipeline.py", "--video", v, "--config", "pipeline/zones_mnnit_table.json",
+                cmd = [sys.executable, "pipeline/havas_pipeline.py", "--video", v, "--config", cfg_path,
                        "--model", "models/yolo26s-pose.pt", "--out-dir", str(od), "--no-video"] + extra
                 subprocess.run(cmd, stdout=open(out / f"{name}.log", "w"), stderr=subprocess.STDOUT)
             ev = list(csv.DictReader(open(od / "events.csv"))) if (od / "events.csv").exists() else []
